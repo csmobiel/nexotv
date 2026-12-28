@@ -81,7 +81,22 @@ async function createAddon(config: AddonConfig) {
                         .map((i: any) => addonInstance.generateGuideMeta(i, extra.date));
                     return { metasDetailed, cacheMaxAge: 300, staleRevalidate: 1800, staleError: 604800 };
                 }
-                const metas = items.slice(skip, skip + PAGE_SIZE).map((i: any) => addonInstance.generateMetaPreview(i));
+                const page = items.slice(skip, skip + PAGE_SIZE);
+                const dynamic = env.LIVE_TV_NOW_ENABLED && addonInstance.nativeEpg;
+                let guideReady = false;
+                if (dynamic && page.length) {
+                    try {
+                        await addonInstance.ensureEpgLoaded();
+                        guideReady = true;
+                    } catch {
+                        // A guide outage must not remove playable channels from the catalog.
+                        console.warn('[CATALOG] Could not load EPG for dynamic cards');
+                    }
+                }
+                const now = Date.now();
+                const metas = page.map((i: any) => guideReady
+                    ? addonInstance.generateNowMetaPreview(i, now)
+                    : addonInstance.generateMetaPreview(i));
                 if (env.DEBUG) {
                     console.log('[DEBUG] Catalog handler', {
                         type: args.type,
@@ -91,7 +106,7 @@ async function createAddon(config: AddonConfig) {
                         ms: Date.now() - start
                     });
                 }
-                return { metas };
+                return dynamic ? { metas, cacheMaxAge: 30, staleRevalidate: 0, staleError: 0 } : { metas };
             } catch (e) {
                 console.error('[CATALOG] Error', e);
                 return { metas: [] };
