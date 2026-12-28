@@ -568,6 +568,32 @@ describe('cfg_ install with the native guide grid', () => {
         }
     });
 
+    it('updates only ordinary catalog cards when dynamic Live TV is on', async () => {
+        env.EPG_NATIVE_ENABLED = true;
+        env.LIVE_TV_NOW_ENABLED = true;
+        try {
+            const id = await install({ lists: withGuide(), profile: PROFILE });
+            const catalog = await get(`/cfg_${id}/catalog/tv/iptv_channels.json`);
+            expect(catalog.status).toBe(200);
+            const globo = catalog.body.metas.find((m: any) => m.name === 'Jornal · Globo');
+            expect(globo).toBeDefined();
+            expect(globo.logo).toBe('https://example.com/globo-curated.png');
+            const today = new Date().toISOString().slice(0, 10);
+            const guide = (await get(`/cfg_${id}/catalog/tv/iptv_channels/date=${today}.json`)).body.metasDetailed;
+            expect(guide.find((m: any) => m.id === globo.id).name).toBe('Globo');
+            expect((await get(`/cfg_${id}/meta/tv/${globo.id}.json`)).body.meta.name).toBe('Globo');
+            expect((await get(`/cfg_${id}/stream/tv/${globo.id}.json`)).body.streams).toHaveLength(2);
+            expect(catalog.body.metas.find((m: any) => m.name === 'ESPN')).toBeDefined();
+            env.LIVE_TV_NOW_ENABLED = false;
+            const ordinary = (await get(`/cfg_${id}/catalog/tv/iptv_channels.json`)).body.metas;
+            expect(ordinary.map((m: any) => m.id)).toEqual(catalog.body.metas.map((m: any) => m.id));
+            expect(ordinary.find((m: any) => m.id === globo.id).name).toBe('Globo');
+        } finally {
+            env.LIVE_TV_NOW_ENABLED = false;
+            env.EPG_NATIVE_ENABLED = false;
+        }
+    });
+
     it('shows the whole day of an extra guide for a channel whose rule picks it', async () => {
         env.EPG_NATIVE_ENABLED = true;
         try {
