@@ -66,7 +66,7 @@ function provider(req: http.IncomingMessage, res: http.ServerResponse) {
     if (url.pathname === '/epg.xml') {
         const now = Date.now();
         res.writeHead(200, { 'Content-Type': 'application/xml' });
-        return res.end(`<?xml version="1.0"?><tv><channel id="globo.br"/><programme start="${xmltvTime(now - H)}" stop="${xmltvTime(now + H)}" channel="globo.br"><title>Jornal</title></programme></tv>`);
+        return res.end(`<?xml version="1.0"?><tv><channel id="globo.br"/><programme start="${xmltvTime(now - H)}" stop="${xmltvTime(now + H)}" channel="globo.br"><title>Jornal</title><icon src="https://example.com/jornal.jpg"/></programme></tv>`);
     }
     if (url.pathname === '/extra.xml') {
         // Eight hourly programmes from now, then one tomorrow: a guide read without the native days keeps the current one and five more
@@ -577,6 +577,7 @@ describe('cfg_ install with the native guide grid', () => {
             expect(catalog.status).toBe(200);
             const globo = catalog.body.metas.find((m: any) => m.name === 'Jornal · Globo');
             expect(globo).toBeDefined();
+            expect(globo.poster).toBe('https://example.com/jornal.jpg');
             expect(globo.logo).toBe('https://example.com/globo-curated.png');
             const today = new Date().toISOString().slice(0, 10);
             const guide = (await get(`/cfg_${id}/catalog/tv/iptv_channels/date=${today}.json`)).body.metasDetailed;
