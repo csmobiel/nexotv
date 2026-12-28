@@ -609,6 +609,34 @@ export class M3UEPGAddon {
         };
     }
 
+    /**
+     * Only the ordinary live catalog uses programme presentation. The channel,
+     * native guide, stream lookup and scheduled video IDs remain unchanged.
+     */
+    generateNowMetaPreview(item: any, now = Date.now()) {
+        const preview = this.generateMetaPreview(item);
+        const offsetMs = (this.config.epgOffsetHours as number) * 3600000;
+        const current = this.programmesOf(item)?.find(p =>
+            p.start + offsetMs <= now && now < p.stop + offsetMs
+        );
+        const title = typeof current?.title === 'string' ? current.title.trim() : '';
+        if (!title) return preview;
+        const icon = typeof current.icon === 'string' ? current.icon.trim() : '';
+        // No new image proxy or remote fetch: send only usable HTTP(S) artwork.
+        let art: string | undefined;
+        try {
+            const url = new URL(icon);
+            if ((url.protocol === 'https:' || url.protocol === 'http:') &&
+                !url.username && !url.password) art = icon;
+        } catch { /* Missing/invalid artwork: keep the original channel poster. */ }
+        return {
+            ...preview,
+            name: title === item.name ? item.name : `${title} · ${item.name}`,
+            description: current.desc ? `${item.name}\n\n${current.desc}` : `${item.name} · Live`,
+            ...(art ? { poster: art, background: art } : {}),
+        };
+    }
+
     getProgrammeVideos(item: any, from = -Infinity, to = Infinity) {
         const epgId = item.attributes?.['tvg-id'] || item.attributes?.['tvg-name'];
         const programmes = this.programmesOf(item);

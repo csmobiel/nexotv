@@ -3,7 +3,7 @@ declare module 'stremio-addon-sdk' {
     manifest: Record<string, any>;
     constructor(manifest: Record<string, any>);
     defineCatalogHandler(handler: (args: any) => Promise<
-      | { metas: any[] }
+      | { metas: any[]; cacheMaxAge?: number; staleRevalidate?: number; staleError?: number }
       | { metasDetailed: any[]; cacheMaxAge?: number; staleRevalidate?: number; staleError?: number }
     >): void;
     defineStreamHandler(handler: (args: any) => Promise<{ streams: any[] }>): void;

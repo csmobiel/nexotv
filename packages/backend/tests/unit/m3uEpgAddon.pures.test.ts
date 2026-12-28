@@ -120,6 +120,52 @@ describe('generateMetaPreview', () => {
   });
 });
 
+describe('generateNowMetaPreview', () => {
+  const item = { id: 'cu_channel', name: 'NPO 1', logo: 'https://example.com/npo.png',
+    attributes: { 'tvg-id': 'npo1.nl' }, category: 'TV' };
+  const makeAddon = (offset = 0) => {
+    const addon = new M3UEPGAddon({ provider: 'xtream', epgOffsetHours: offset });
+    addon.epgData = { 'npo1.nl': [
+      { start: 1000, stop: 2000, title: 'News', desc: 'Headlines', icon: 'https://example.com/news.jpg' },
+      { start: 2000, stop: 3000, title: 'Weather' },
+    ] };
+    return addon;
+  };
+
+  it('changes only the catalog presentation and retains the channel identity', () => {
+    const addon = makeAddon();
+    const meta = addon.generateNowMetaPreview(item, 1500);
+    expect(meta).toMatchObject({
+      id: item.id, type: 'tv', name: 'News · NPO 1', poster: 'https://example.com/news.jpg',
+      logo: item.logo, behaviorHints: { isLive: true }, genres: ['TV'],
+    });
+    expect(addon.generateMetaPreview(item).name).toBe(item.name);
+    expect(item.name).toBe('NPO 1');
+  });
+
+  it('switches at the programme boundary and falls back to the channel poster', () => {
+    const addon = makeAddon();
+    const meta = addon.generateNowMetaPreview(item, 2000);
+    expect(meta.name).toBe('Weather · NPO 1');
+    expect(meta.poster).toBe(addon.generateMetaPreview(item).poster);
+    expect(addon.generateNowMetaPreview(item, 3000)).toEqual(addon.generateMetaPreview(item));
+  });
+
+  it('respects the EPG offset', () => {
+    const addon = makeAddon(1);
+    expect(addon.generateNowMetaPreview(item, 3601500).name).toBe('News · NPO 1');
+    expect(addon.generateNowMetaPreview(item, 1500).name).toBe(item.name);
+  });
+
+  it('rejects invalid and credential-containing artwork without changing playback identity', () => {
+    const addon = makeAddon();
+    for (const icon of ['javascript:alert(1)', 'https://user:pass@example.com/art.jpg', '']) {
+      addon.epgData['npo1.nl'][0].icon = icon;
+      expect(addon.generateNowMetaPreview(item, 1500).poster).toBe(addon.generateMetaPreview(item).poster);
+    }
+  });
+});
+
 // ─── deriveFallbackLogoUrl ───────────────────────────────────────────────────
 
 describe('deriveFallbackLogoUrl', () => {
